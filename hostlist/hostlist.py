@@ -65,79 +65,73 @@ def sort_nodes(nodelist):
 # ========== END OF HELPER METHODS =========== #
 
 
+def _split_hostlist(nodelist):
+    """Yield comma-separated items while keeping bracket groups together."""
+    start = 0
+    depth = 0
+    for index, char in enumerate(nodelist):
+        if char == '[':
+            depth += 1
+        elif char == ']' and depth:
+            depth -= 1
+        elif char == ',' and depth == 0:
+            yield nodelist[start:index].strip()
+            start = index + 1
+    yield nodelist[start:].strip()
+
+
 def expand(nodelist):
+    """Return the individual hostnames in a hostlist as a comma-separated string.
+
+    :param nodelist: A string of plain hosts, numeric groups, or a wrapped list
+        from compress().
+    :raises ValueError: If the hostlist syntax is invalid.
     """
-    expand takes in a compressed hostlist string and returns all hosts listed.
+    nodelist = nodelist.strip()
+    wrapper = re.fullmatch(r"\[([^\[\]]*)\]", nodelist)
+    if wrapper:
+        nodelist = wrapper.group(1).strip()
+    if not nodelist:
+        return ''
 
-    :param: nodelist: The hostlist string.
-    :return: The expanded hostlist string.
-    """
-    node_list = nodelist.split(", ")
-    # print node_list
+    hostname = r"[^\s,\[\]]+"
+    numeric_group = r"({0})\[([^\[\]]*)\]({0})?".format(hostname)
+    invalid_item = "Invalid hostlist item: {!r}"
+    hosts = []
+    for node in _split_hostlist(nodelist):
+        if re.fullmatch(hostname, node):
+            hosts.append(node)
+            continue
 
-    result_hostlist = []
-    for node in node_list:
-        nodelist_match = r"(\w+-?)\[((,?[0-9]+-?,?-?){0,})\](.*)?"
-        if re.search(nodelist_match, node):
-            match = re.search(nodelist_match, node)
+        match = re.fullmatch(numeric_group, node)
+        if not match:
+            raise ValueError(invalid_item.format(node))
+        prefix, members, suffix = match.groups()
+        suffix = suffix or ''
 
-            # holds the ranges of nodes as a string
-            # now we can manipulate the string and cast it to a list of numbers
-            oldstr = str(match.group(2))
-            left_br = oldstr.replace("[", "")
-            right_br = left_br.replace("]", "")
-            num_list = right_br.split(',')
+        numbers = []
+        leading_zeros = 0
+        for member in members.split(','):
+            entry = re.fullmatch(r"([0-9]+)(?:-([0-9]+))?", member.strip())
+            if not entry:
+                raise ValueError(invalid_item.format(node))
+            start, end = entry.groups()
+            first = int(start)
+            if end is None:
+                numbers.append(first)
+            else:
+                last = int(end)
+                if last < first:
+                    raise ValueError(invalid_item.format(node))
+                leading_zeros += len(start) - len(start.lstrip('0'))
+                numbers.extend(range(first, last + 1))
 
-            # if the node numbers contain leading zeros, store them to be
-            # prepended in the final list
-            final_list = []
-            lead_zeros = 0
-            lead_zeros_str = ''
-            for elem in num_list:
-                # if it is a range of numbers, break it by the hyphen and
-                # create a list
-                #
-                # will then be merged with final list
-                if '-' in elem:
-                    tmp_list = elem.replace("-", ",").split(",")
+        # Preserve the group's existing padding based on range starts.
+        numbers.sort()
+        for number in numbers:
+            hosts.append(prefix + str(number).zfill(leading_zeros + 1) + suffix)
 
-                    for digit in tmp_list[0]:
-                        if digit == '0':
-                            lead_zeros = lead_zeros + 1
-                            lead_zeros_str = lead_zeros_str + '0'
-                        else:
-                            break
-
-                    rng_list = range(int(tmp_list[0]), int(tmp_list[1]) + 1)
-                    final_list.extend(rng_list)
-                else:
-                    final_list.append(int(elem))
-
-            # put final list in ascending order and append cluster name to
-            # each node number
-            final_list.sort()
-
-            # prepend leading zeros to numbers required
-            hostlist_tmp = []
-            for elem in final_list:
-                if ((lead_zeros > 0) and (len(str(elem)) <= len(lead_zeros_str))):
-                    hostlist_tmp.append(str(elem).zfill(lead_zeros + 1))
-                else:
-                    hostlist_tmp.append(str(elem))
-
-            # append hostname to the node numbers
-            hostlist_no_suffix = []
-            for elem in hostlist_tmp:
-                hostlist_no_suffix.append(match.group(1) + elem)
-
-            # append suffix to hostlist if there is one
-            final_hostlist = []
-            for elem in hostlist_no_suffix:
-                final_hostlist.append(elem + match.group(4))
-
-            result_hostlist.append('%s' % ','.join(map(str, final_hostlist)))
-
-    return ','.join(result_hostlist)
+    return ','.join(hosts)
 
 
 def compress_range(nodelist):
