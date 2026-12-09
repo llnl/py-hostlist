@@ -65,6 +65,47 @@ class TestHostlistMethods(unittest.TestCase):
         test = hl.expand('node[1,2,3]')
         self.assertEqual(test, expected)
 
+    def test_expand_plain_hostnames(self):
+        for nodelist, expected in (
+            ('node1', 'node1'),
+            ('node1,node2', 'node1,node2'),
+            (' node2, node1,node2 ', 'node2,node1,node2'),
+        ):
+            with self.subTest(nodelist=nodelist):
+                self.assertEqual(hl.expand(nodelist), expected)
+
+    def test_expand_plain_and_bracketed(self):
+        self.assertEqual(hl.expand('node1,node[3-4]'), 'node1,node3,node4')
+        self.assertEqual(
+            hl.expand('node2, node[3, 1-2],rack-west[04-5].example,node2'),
+            'node2,node1,node2,node3,rack-west04.example,rack-west05.example,node2',
+        )
+
+    def test_expand_compress_round_trip(self):
+        for nodelist, expected in (
+            ('node1,node2', 'node1,node2'),
+            (['rack-west.example', 'node1', 'node1'],
+             'rack-west.example,node1,node1'),
+            ([], ''),
+        ):
+            with self.subTest(nodelist=nodelist):
+                self.assertEqual(hl.expand(hl.compress(nodelist)), expected)
+
+    def test_expand_empty(self):
+        for nodelist in ('', ' \t', '[]'):
+            with self.subTest(nodelist=nodelist):
+                self.assertEqual(hl.expand(nodelist), '')
+
+    def test_expand_invalid(self):
+        for nodelist in (
+            'node1,node[3-', 'node1,,node2', 'node1,', ',node1', 'node1]',
+            'node[[1]]', 'node[1][2]', 'node[]', 'node[1,]', 'node[1-]',
+            'node[1-a]', 'node[3-1]', '[node1,,node2]', 'node1,node 2',
+        ):
+            with self.subTest(nodelist=nodelist):
+                with self.assertRaises(ValueError):
+                    hl.expand(nodelist)
+
     # compress_range() can compress a single range of nodes
     def test_compress_range_simple(self):
         expected = 'node[1-4]'
