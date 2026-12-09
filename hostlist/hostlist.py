@@ -23,43 +23,24 @@ def append_hostname(machine_name, num_list):
 
 def sort_nodes(nodelist):
     """
-    sort_nodes is a helper method that sorts the nodes in ascending order.
+    Sort hostnames by the numeric value of their first digit run.
 
-    :param nodelist: The hostlist string.
-    :return: The hostlist string in ascending order.
+    Equal numbers retain input order. Hostnames without digits come last
+    in input order.
+
+    :param nodelist: A list of hostnames or a comma-separated string.
+    :return: A comma-separated string of sorted hostnames.
     """
+    if isinstance(nodelist, str):
+        nodelist = nodelist.replace('[', '').replace(']', '').split(',')
 
-    list_of_nodes = nodelist
-    result_hostlist = []
+    def sort_key(hostname):
+        number = re.search(r'\d+', hostname)
+        if number is None:
+            return (True, 0)
+        return (False, int(number.group()))
 
-    if type(list_of_nodes) == str:
-        left_br = list_of_nodes.replace("[", "")
-        right_br = left_br.replace("]", "")
-        nodelist = right_br.split(',')
-
-    count = 0
-    num_list = []
-    for node in nodelist:
-        iter_node = nodelist[count]
-        nodelist_match = r"([a-z]+)(\d+)(.*)"
-        machine_name = re.search(nodelist_match, iter_node)
-        num_list.append(int(machine_name.group(2)))
-        count = count + 1
-    num_list.sort()
-
-    # append hostname to the node numbers
-    hostlist_no_suffix = []
-    for elem in num_list:
-        hostlist_no_suffix.append(machine_name.group(1) + str(elem))
-
-    # append suffix to hostlist if there is one
-    final_hostlist = []
-    for elem in hostlist_no_suffix:
-        final_hostlist.append(elem + machine_name.group(3))
-
-    result_hostlist.append('%s' % ','.join(map(str, final_hostlist)))
-
-    return '%s' % ','.join(map(str, final_hostlist))
+    return ','.join(sorted(nodelist, key=sort_key))
 
 
 # ========== END OF HELPER METHODS =========== #

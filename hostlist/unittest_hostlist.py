@@ -250,6 +250,32 @@ class TestHostlistMethods(unittest.TestCase):
         test = hl.sort_nodes('[node5,node4,node7,node16,node11,node3]')
         self.assertEqual(test, expected)
 
+    def test_sort_mixed_prefixes(self):
+        self.assertEqual(hl.sort_nodes('alpha1,beta2'), 'alpha1,beta2')
+        self.assertEqual(hl.sort_nodes('a2,a1,b1'), 'a1,b1,a2')
+
+    def test_sort_uppercase(self):
+        self.assertEqual(hl.sort_nodes('Node2,Node1'), 'Node1,Node2')
+
+    def test_sort_hosts_without_digits(self):
+        self.assertEqual(hl.sort_nodes('login,node10,head,node2'),
+                         'node2,node10,login,head')
+        self.assertEqual(hl.sort_nodes('login,head'), 'login,head')
+
+    def test_sort_preserves_hostname_spelling_and_duplicates(self):
+        nodes = ['rack2-node9.example', 'node02.local', 'rack1-node10.local',
+                 'rack2-node9.example']
+        original = nodes[:]
+        self.assertEqual(hl.sort_nodes(nodes),
+                         'rack1-node10.local,rack2-node9.example,node02.local,'
+                         'rack2-node9.example')
+        self.assertEqual(nodes, original)
+
+    def test_sort_empty(self):
+        for nodelist in ([], '', '[]'):
+            with self.subTest(nodelist=nodelist):
+                self.assertEqual(hl.sort_nodes(nodelist), '')
+
     # makes sure that count() returns the correct value
     def test_count(self):
         expected = 5
