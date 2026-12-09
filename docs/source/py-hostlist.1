@@ -154,15 +154,20 @@ This is a high\-level overview of the methods that make up py\-hostlist.
 nodelist \fB(str)\fP \- The hostlist string.
 .UNINDENT
 .sp
-\fBReturns\fP: An expanded hostlist string.
+\fBReturns\fP: A comma\-separated string of hostnames.
 .sp
-\fBDescription\fP: expand takes in a hostlist string and returns a list of individual hostnames. For example, the input string \fBnode[1\-4]\fP will return \fBnode1,node2,node3,node4\fP\&. The expand method will return the suffix string in its final expansion, as well as prepend any leading zeros found in the input string. Multiple ranges can be specified within brackets of a cluster like so:
+Plain hostnames and numeric bracket groups can appear in the same list.
+For example, \fBnode1,node[3\-4]\fP expands to \fBnode1,node3,node4\fP\&.
+Whitespace around list items and bracket members is optional. Numeric groups
+can contain individual numbers and ranges, as in
+\fBnode[1\-4,6\-10,19].suffix.com\fP\&. Numbers are sorted within each group, and
+range padding and hostname suffixes carry through to the expansion.
 .sp
-\fBnode[1\-4,6\-10,19].suffix.com\fP
+The bracket\-wrapped list returned by \fBcompress()\fP is also accepted.
+For example, \fB[node1,node2]\fP expands to \fBnode1,node2\fP\&. Empty input,
+whitespace\-only input, and \fB[]\fP return an empty string.
 .sp
-Multiple clusters to be expanded can also be specified in an input string by separating the clusters with a comma followed by a space. An example below:
-.sp
-\fBnode1\-[1\-4], node2\-[5\-9].suffix.com\fP
+Malformed input raises \fBValueError\fP\&.
 .TP
 .B \fBcompress_range(nodelist)\fP
 .INDENT 7.0
